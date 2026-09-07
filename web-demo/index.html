@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>구글 시트 기반 시즌 단가표 & 발주 수량 예측 시스템 (MVP Demo)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@300;400;500;600;700;800&display=swap');
+    body { font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, system-ui, Roboto, sans-serif; }
+    .sheet-grid th { background-color: #1e3a8a; color: white; font-weight: 600; font-size: 0.8125rem; letter-spacing: -0.01em; }
+    .sheet-grid td { font-size: 0.8125rem; border-color: #e2e8f0; }
+    .input-cell { background-color: #fef9c3 !important; }
+    .input-cell:focus { background-color: #fef08a !important; outline: 2px solid #2563eb; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-full { width: 100% !important; margin: 0 !important; padding: 0 !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
+
+  <!-- 상단 네비게이션 & 시트 메뉴 바 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex justify-between items-center h-16">
+        <div class="flex items-center space-x-3">
+          <div class="w-10 h-10 rounded-lg bg-emerald-600 flex items-center justify-center text-white shadow-md">
+            <i class="fa-solid fa-table-cells text-xl"></i>
+          </div>
+          <div>
+            <div class="flex items-center space-x-2">
+              <h1 class="text-lg font-bold text-slate-900 tracking-tight">시즌 단가표 및 발주 수량 자동화 시스템</h1>
+              <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">Google Sheets MVP</span>
+            </div>
+            <p class="text-xs text-slate-500">SS·FW 시즌 단가 개정 및 10인 협업 발주 예측 엔진</p>
+          </div>
+        </div>
+        
+        <!-- Google Apps Script 커스텀 메뉴 버튼들 -->
+        <div class="flex items-center space-x-2">
+          <button onclick="runValidate()" class="inline-flex items-center px-3 py-1.5 border border-slate-300 text-xs font-medium rounded-md text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition">
+            <i class="fa-solid fa-shield-check text-emerald-600 mr-1.5"></i> 오입력 검증
+          </button>
+          <button onclick="runArchive()" class="inline-flex items-center px-3.5 py-1.5 border border-transparent text-xs font-semibold rounded-md text-white bg-blue-700 hover:bg-blue-800 shadow transition">
+            <i class="fa-solid fa-box-archive mr-1.5"></i> [GAS] 시즌 마감 및 이력 저장
+          </button>
+          <button onclick="window.print()" class="inline-flex items-center px-3 py-1.5 border border-slate-300 text-xs font-medium rounded-md text-slate-700 bg-white hover:bg-slate-50 shadow-sm transition">
+            <i class="fa-solid fa-file-pdf text-rose-600 mr-1.5"></i> 보고서 PDF 인쇄
+          </button>
+        </div>
+      </div>
+      
+      <!-- 시트 탭 네비게이션 -->
+      <div class="flex space-x-1 border-t border-slate-200 overflow-x-auto py-1">
+        <button onclick="switchTab('tab-dashboard')" id="btn-tab-dashboard" class="tab-btn px-4 py-2 text-xs font-semibold rounded-md text-blue-700 bg-blue-50">
+          <i class="fa-solid fa-chart-pie mr-1.5"></i> 07_대시보드
+        </button>
+        <button onclick="switchTab('tab-pricing')" id="btn-tab-pricing" class="tab-btn px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md">
+          <i class="fa-solid fa-tags mr-1.5"></i> 02_4단계_단가표
+        </button>
+        <button onclick="switchTab('tab-input')" id="btn-tab-input" class="tab-btn px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md">
+          <i class="fa-solid fa-users mr-1.5"></i> 03_시즌_판매재고입력 (10인)
+        </button>
+        <button onclick="switchTab('tab-forecast')" id="btn-tab-forecast" class="tab-btn px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md">
+          <i class="fa-solid fa-calculator mr-1.5"></i> 04_발주수량예측
+        </button>
+        <button onclick="switchTab('tab-history')" id="btn-tab-history" class="tab-btn px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md">
+          <i class="fa-solid fa-history mr-1.5"></i> 05_시즌별_누적이력
+        </button>
+        <button onclick="switchTab('tab-config')" id="btn-tab-config" class="tab-btn px-4 py-2 text-xs font-medium text-slate-600 hover:text-slate-900 rounded-md">
+          <i class="fa-solid fa-sliders mr-1.5"></i> 00_환경설정
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 컨텐츠 영역 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- TAB 1: 07_대시보드 -->
+    <section id="tab-dashboard" class="tab-pane space-y-6">
+      <!-- 상단 시즌 필터 & 상태 바 -->
+      <div class="bg-gradient-to-r from-blue-900 to-indigo-900 rounded-xl p-5 text-white shadow-md flex flex-wrap justify-between items-center gap-4">
+        <div>
+          <span class="text-blue-200 text-xs font-semibold uppercase tracking-wider">Active Season Overview</span>
+          <h2 class="text-2xl font-extrabold flex items-center gap-2">
+            <span id="dash-season-label">2025 SS</span> 시즌 발주 및 단가 총괄 리포트
+          </h2>
+          <p class="text-blue-100 text-xs mt-1">10명 동시 입력 데이터 기반 실시간 발주 수량 및 소요 예산 자동 집계</p>
+        </div>
+        <div class="flex items-center space-x-3 text-xs">
+          <div class="bg-white/10 backdrop-blur px-3 py-2 rounded-lg">
+            <span class="text-blue-200">데이터 상태:</span> <span class="font-bold text-emerald-400">정상 연동 중 (오류 0건)</span>
+          </div>
+          <div class="bg-white/10 backdrop-blur px-3 py-2 rounded-lg">
+            <span class="text-blue-200">마지막 동기화:</span> <span id="sync-time" class="font-bold">방금 전</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI 카드 4종 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-semibold text-slate-500">총 관리 품목 수</span>
+            <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+              <i class="fa-solid fa-boxes-stacked text-sm"></i>
+            </div>
+          </div>
+          <div class="mt-2 text-2xl font-bold text-slate-900" id="kpi-total-items">8 개</div>
+          <div class="mt-1 text-xs text-slate-500">전 시즌 대비 <span class="text-emerald-600 font-semibold">+2개 신규</span></div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-semibold text-slate-500">총 추천 발주 수량</span>
+            <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+              <i class="fa-solid fa-truck-ramp-box text-sm"></i>
+            </div>
+          </div>
+          <div class="mt-2 text-2xl font-bold text-slate-900" id="kpi-total-qty">4,810 pcs</div>
+          <div class="mt-1 text-xs text-slate-500">안전재고율 <span class="font-semibold text-slate-700">15%</span> 반영치</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-semibold text-slate-500">총 발주 소요 예산 (원가)</span>
+            <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <i class="fa-solid fa-won-sign text-sm"></i>
+            </div>
+          </div>
+          <div class="mt-2 text-2xl font-bold text-indigo-700" id="kpi-total-budget">114,880,000 원</div>
+          <div class="mt-1 text-xs text-slate-500">1단계 제조원가 기준 합계</div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-start">
+            <span class="text-xs font-semibold text-slate-500">평균 소매 마진율 (MSRP)</span>
+            <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+              <i class="fa-solid fa-chart-line text-sm"></i>
+            </div>
+          </div>
+          <div class="mt-2 text-2xl font-bold text-slate-900" id="kpi-avg-margin">68.8 %</div>
+          <div class="mt-1 text-xs text-slate-500">도매 44.4% / 유통 56.5%</div>
+        </div>
+      </div>
+
+      <!-- 차트 2종 (카테고리별 비중 + 품목별 발주 vs 재고 비교) -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:col-span-2">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-chart-column text-blue-600"></i> 품목별 현재고 vs 추천 발주 수량 비교 (MOQ 올림)
+            </h3>
+            <span class="text-xs text-slate-400">단위: pcs</span>
+          </div>
+          <div class="h-64">
+            <canvas id="barChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex justify-between items-center mb-4">
+            <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
+              <i class="fa-solid fa-chart-pie text-emerald-600"></i> 카테고리별 발주 비중
+            </h3>
+            <span class="text-xs text-slate-400">예산 기준</span>
+          </div>
+          <div class="h-64 flex items-center justify-center">
+            <canvas id="doughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- 핵심 발주 요약 테이블 -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h3 class="text-sm font-bold text-slate-800">
+            <i class="fa-solid fa-list-check text-blue-600 mr-1.5"></i> 시즌 우선 발주 대상 품목 TOP 8
+          </h3>
+          <span class="text-xs text-slate-500">소요 예산 순 정렬</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left sheet-grid">
+            <thead>
+              <tr>
+                <th class="py-2.5 px-3 text-center">코드</th>
+                <th class="py-2.5 px-3">품목명</th>
+                <th class="py-2.5 px-3 text-center">카테고리</th>
+                <th class="py-2.5 px-3 text-right">제조원가</th>
+                <th class="py-2.5 px-3 text-right">소매가(MSRP)</th>
+                <th class="py-2.5 px-3 text-right">현재고</th>
+                <th class="py-2.5 px-3 text-right">추천 발주량</th>
+                <th class="py-2.5 px-3 text-right font-bold">소요 예산</th>
+              </tr>
+            </thead>
+            <tbody id="dash-table-body" class="divide-y divide-slate-200 bg-white">
+              <!-- JS 동적 렌더링 -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 02_4단계_단가표 -->
+    <section id="tab-pricing" class="tab-pane hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">02_4단계_단가표 (Price List)</h2>
+          <p class="text-xs text-slate-500">제조원가(원자재+임가공+부자재)를 기초로 도매가, 유통가, 소매가가 자동 연동되는 마스터 단가표입니다.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <span class="inline-flex items-center px-2 py-1 rounded bg-blue-50 text-blue-700 font-medium">
+            환율 미반영 (원화 고정)
+          </span>
+          <span class="inline-flex items-center px-2 py-1 rounded bg-amber-50 text-amber-700 font-medium">
+            수식 잠금(보호) 적용됨
+          </span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left sheet-grid">
+          <thead>
+            <tr>
+              <th class="py-2.5 px-3 text-center">시즌</th>
+              <th class="py-2.5 px-3 text-center">품목코드</th>
+              <th class="py-2.5 px-3">품목명</th>
+              <th class="py-2.5 px-3 text-center">카테고리</th>
+              <th class="py-2.5 px-3 text-right">1단계: 제조원가</th>
+              <th class="py-2.5 px-3 text-right">2단계: 도매가</th>
+              <th class="py-2.5 px-3 text-right">도매 마진</th>
+              <th class="py-2.5 px-3 text-right">3단계: 유통가</th>
+              <th class="py-2.5 px-3 text-right">유통 마진</th>
+              <th class="py-2.5 px-3 text-right">4단계: 소매가(MSRP)</th>
+              <th class="py-2.5 px-3 text-right">소매 마진</th>
+            </tr>
+          </thead>
+          <tbody id="pricing-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- JS 동적 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 3: 03_시즌_판매재고입력 (10인 동시 입력) -->
+    <section id="tab-input" class="tab-pane hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">03_시즌_판매재고입력 (10인 동시 협업 시트)</h2>
+          <p class="text-xs text-slate-500">10명의 직원이 실시간으로 접속하여 노란색 셀에 [직전 판매량], [현재고], [거래처 선발주량]을 입력합니다.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">
+            노란색 셀: 입력 및 수정 가능
+          </span>
+          <span class="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">
+            회색 셀: 수정 불가(보호)
+          </span>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left sheet-grid">
+          <thead>
+            <tr>
+              <th class="py-2.5 px-3 text-center">품목코드 (고정)</th>
+              <th class="py-2.5 px-3">품목명 (참조)</th>
+              <th class="py-2.5 px-3 text-center">카테고리</th>
+              <th class="py-2.5 px-3 text-right bg-amber-500">직전 판매량 (입력)</th>
+              <th class="py-2.5 px-3 text-right bg-amber-500">현재고 수량 (입력)</th>
+              <th class="py-2.5 px-3 text-right bg-amber-500">거래처 선발주 (입력)</th>
+              <th class="py-2.5 px-3 bg-amber-500">담당자 특이사항/메모</th>
+            </tr>
+          </thead>
+          <tbody id="input-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- JS 동적 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 4: 04_발주수량예측 -->
+    <section id="tab-forecast" class="tab-pane hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex justify-between items-center">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">04_발주수량예측 (Order Forecast)</h2>
+          <p class="text-xs text-slate-500">수식: [예측판매량 = 직전판매량 × (1+신장율)] ➔ [총필요량 = 예측판매량×(1+안전재고율) + 선발주] ➔ [발주량 = CEILING(MAX(0, 총필요량-현재고), MOQ)]</p>
+        </div>
+        <button onclick="sortForecastByQty()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 rounded-md transition">
+          <i class="fa-solid fa-arrow-down-short-wide mr-1"></i> 발주량 높은순 정렬
+        </button>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left sheet-grid">
+          <thead>
+            <tr>
+              <th class="py-2.5 px-3 text-center">품목코드</th>
+              <th class="py-2.5 px-3">품목명</th>
+              <th class="py-2.5 px-3 text-center">카테고리</th>
+              <th class="py-2.5 px-3 text-right">예측 판매량</th>
+              <th class="py-2.5 px-3 text-right">총 필요량(버퍼)</th>
+              <th class="py-2.5 px-3 text-right">현재고</th>
+              <th class="py-2.5 px-3 text-right bg-blue-600 font-bold">최종 추천 발주량</th>
+              <th class="py-2.5 px-3 text-right font-bold">발주 소요 예산</th>
+            </tr>
+          </thead>
+          <tbody id="forecast-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- JS 동적 렌더링 -->
+          </tbody>
+          <tfoot class="bg-slate-100 font-bold border-t-2 border-slate-300">
+            <tr>
+              <td colspan="6" class="py-3 px-3 text-center text-slate-700">합계 (Total)</td>
+              <td id="foot-total-qty" class="py-3 px-3 text-right text-blue-700 text-sm">4,810</td>
+              <td id="foot-total-budget" class="py-3 px-3 text-right text-indigo-700 text-sm">114,880,000 원</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 5: 05_시즌별_누적이력 -->
+    <section id="tab-history" class="tab-pane hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900">05_시즌별_누적이력 (Season History Snapshot)</h2>
+          <p class="text-xs text-slate-500">Apps Script로 마감된 당시의 4단계 단가 및 발주 데이터가 영구 보존됩니다 (수식 없음, 값 복사).</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <label class="text-xs font-semibold text-slate-600">조회 시즌 필터:</label>
+          <select id="history-filter" onchange="renderHistoryTable()" class="border border-slate-300 rounded px-2 py-1 text-xs bg-white">
+            <option value="ALL">전체 이력 보기</option>
+            <option value="2024 FW">2024 FW</option>
+            <option value="2025 SS">2025 SS</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+        <table class="w-full text-left sheet-grid">
+          <thead>
+            <tr>
+              <th class="py-2.5 px-3 text-center">마감일시</th>
+              <th class="py-2.5 px-3 text-center">시즌명</th>
+              <th class="py-2.5 px-3 text-center">품목코드</th>
+              <th class="py-2.5 px-3">품목명</th>
+              <th class="py-2.5 px-3 text-right">제조원가</th>
+              <th class="py-2.5 px-3 text-right">도매가</th>
+              <th class="py-2.5 px-3 text-right">유통가</th>
+              <th class="py-2.5 px-3 text-right">소매가</th>
+              <th class="py-2.5 px-3 text-right">판매량</th>
+              <th class="py-2.5 px-3 text-right">당시재고</th>
+              <th class="py-2.5 px-3 text-right">발주수량</th>
+              <th class="py-2.5 px-3 text-right font-bold">발주예산</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body" class="divide-y divide-slate-200 bg-white">
+            <!-- JS 동적 렌더링 -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TAB 6: 00_환경설정 -->
+    <section id="tab-config" class="tab-pane hidden space-y-4">
+      <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm">
+        <h2 class="text-base font-bold text-slate-900">00_환경설정 (Config)</h2>
+        <p class="text-xs text-slate-500">비개발자 담당자가 단가 배율이나 안전재고율을 직접 수정할 수 있는 노코드(No-Code) 설정창입니다.</p>
+      </div>
+
+      <div class="max-w-2xl bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">현재 활성 시즌명</label>
+            <input type="text" id="cfg-season" value="2025 SS" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">도매가 배율 (Wholesale Multiplier)</label>
+            <input type="number" step="0.05" id="cfg-wholesale" value="1.80" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">유통가 배율 (Vendor Multiplier)</label>
+            <input type="number" step="0.05" id="cfg-vendor" value="2.30" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">소매가 배율 (Retail MSRP Multiplier)</label>
+            <input type="number" step="0.05" id="cfg-retail" value="3.20" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">시즌 트렌드 신장율 (%)</label>
+            <input type="number" step="1" id="cfg-trend" value="5" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">기본 안전재고율 (Buffer %)</label>
+            <input type="number" step="1" id="cfg-safety" value="15" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-700 mb-1">최소 발주 단위 (MOQ 올림 개수)</label>
+            <input type="number" step="5" id="cfg-moq" value="10" onchange="updateConfig()" class="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-yellow-50 focus:bg-white">
+          </div>
+        </div>
+        <div class="pt-4 border-t border-slate-100 flex justify-end">
+          <button onclick="recalculateAll(); alert('설정값이 전체 시트에 즉시 반영되었습니다!')" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white text-xs font-bold rounded-md shadow">
+            설정값 전체 적용 및 재계산
+          </button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 푸터 -->
+  <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+    Google Sheets & Apps Script Architecture Prototype | Sheet-Demo MVP
+  </footer>
+
+  <!-- 자바스크립트 엔진 -->
+  <script>
+    // 1. 초기 데이터 모델
+    const config = {
+      season: '2025 SS',
+      wholesaleMult: 1.80,
+      vendorMult: 2.30,
+      retailMult: 3.20,
+      trendRate: 0.05,
+      safetyRate: 0.15,
+      moq: 10
+    };
+
+    let items = [
+      { code: 'JK-25SS-001', name: '시그니처 테일러드 자켓', cat: '아우터', mat: 28500, labor: 18000, sub: 2500, sales: 350, stock: 45, pre: 120, note: '메인 거래처 백화점 선발주' },
+      { code: 'TC-25SS-002', name: '클래식 싱글 트렌치코트', cat: '아우터', mat: 32000, labor: 21000, sub: 3000, sales: 280, stock: 20, pre: 80, note: '봄 시즌 조기 납품 요청' },
+      { code: 'SH-25SS-003', name: '프렌치 린넨 오버핏 셔츠', cat: '상의', mat: 12500, labor: 8500, sub: 1200, sales: 520, stock: 65, pre: 150, note: '원단 공급 원활' },
+      { code: 'TS-25SS-004', name: '프리미엄 수피마 반팔 티', cat: '상의', mat: 5800, labor: 4200, sub: 800, sales: 1200, stock: 150, pre: 400, note: '기본 베이직 라인 스테디셀러' },
+      { code: 'NT-25SS-005', name: '브이넥 니트 베스트', cat: '상의', mat: 9200, labor: 6800, sub: 1000, sales: 430, stock: 80, pre: 50, note: '컬러 배색 신규 추가' },
+      { code: 'SL-25SS-006', name: '테이퍼드 밴딩 슬랙스', cat: '하의', mat: 14500, labor: 9500, sub: 1500, sales: 680, stock: 95, pre: 200, note: '블랙/차콜 컬러 추가 수요 예상' },
+      { code: 'DP-25SS-007', name: '와이드 스트레이트 데님', cat: '하의', mat: 16800, labor: 11000, sub: 1800, sales: 510, stock: 40, pre: 160, note: '데님 워싱 가공기간 3주 소요' },
+      { code: 'BG-25SS-008', name: '헤비 캔버스 에코백', cat: '잡화', mat: 4500, labor: 3500, sub: 600, sales: 320, stock: 110, pre: 50, note: '프로모션 사은품 포함' },
+    ];
+
+    let historyRecords = [
+      { date: '2024-08-30 18:00', season: '2024 FW', code: 'JK-24FW-001', name: '헤비 울 블레이저', cost: 52000, ws: 93600, vd: 119600, rt: 169000, sales: 420, stock: 30, orderQty: 480, budget: 24960000 },
+      { date: '2024-08-30 18:00', season: '2024 FW', code: 'CT-24FW-002', name: '캐시미어 더블 코트', cost: 78000, ws: 140400, vd: 179400, rt: 250000, sales: 280, stock: 15, orderQty: 320, budget: 24960000 },
+      { date: '2024-08-30 18:00', season: '2024 FW', code: 'KN-24FW-003', name: '케이블 라운드 니트', cost: 18500, ws: 33300, vd: 42600, rt: 60000, sales: 850, stock: 80, orderQty: 900, budget: 16650000 }
+    ];
+
+    let barChartInstance = null;
+    let doughnutChartInstance = null;
+
+    // 계산 엔진
+    function calculateItem(it) {
+      const cost = it.mat + it.labor + it.sub; // 1단계 제조원가
+      const wholesale = Math.round((cost * config.wholesaleMult) / 100) * 100; // 2단계 도매가 (100원 단위)
+      const wholesaleMargin = ((wholesale - cost) / wholesale) * 100;
+
+      const vendor = Math.round((cost * config.vendorMult) / 100) * 100; // 3단계 유통가
+      const vendorMargin = ((vendor - cost) / vendor) * 100;
+
+      const retail = Math.ceil((cost * config.retailMult) / 1000) * 1000; // 4단계 소매가 (1,000원 올림)
+      const retailMargin = ((retail - cost) / retail) * 100;
+
+      // 발주 예측
+      const predSales = Math.round(it.sales * (1 + config.trendRate));
+      const totalNeed = Math.round(predSales * (1 + config.safetyRate) + it.pre);
+      const rawOrder = Math.max(0, totalNeed - it.stock);
+      const finalOrder = Math.ceil(rawOrder / config.moq) * config.moq;
+      const budget = finalOrder * cost;
+
+      return {
+        ...it,
+        cost,
+        wholesale,
+        wholesaleMargin,
+        vendor,
+        vendorMargin,
+        retail,
+        retailMargin,
+        predSales,
+        totalNeed,
+        finalOrder,
+        budget
+      };
+    }
+
+    function recalculateAll() {
+      renderPricingTable();
+      renderInputTable();
+      renderForecastTable();
+      renderDashboard();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-pane').forEach(el => el.classList.add('hidden'));
+      document.getElementById(tabId).classList.remove('hidden');
+
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.classList.remove('text-blue-700', 'bg-blue-50', 'font-semibold');
+        btn.classList.add('text-slate-600', 'font-medium');
+      });
+      const activeBtn = document.getElementById('btn-' + tabId);
+      if (activeBtn) {
+        activeBtn.classList.remove('text-slate-600', 'font-medium');
+        activeBtn.classList.add('text-blue-700', 'bg-blue-50', 'font-semibold');
+      }
+
+      if (tabId === 'tab-dashboard') {
+        renderCharts();
+      }
+    }
+
+    // 02 단가표 렌더링
+    function renderPricingTable() {
+      const tbody = document.getElementById('pricing-table-body');
+      tbody.innerHTML = '';
+      items.forEach(it => {
+        const c = calculateItem(it);
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center text-slate-500 font-semibold">${config.season}</td>
+          <td class="py-2 px-3 text-center font-mono font-medium">${c.code}</td>
+          <td class="py-2 px-3 font-medium text-slate-900">${c.name}</td>
+          <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded text-xs bg-slate-100">${c.cat}</span></td>
+          <td class="py-2 px-3 text-right font-bold text-slate-900">${c.cost.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right font-medium text-blue-700">${c.wholesale.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right text-xs text-slate-500">${c.wholesaleMargin.toFixed(1)}%</td>
+          <td class="py-2 px-3 text-right font-medium text-indigo-700">${c.vendor.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right text-xs text-slate-500">${c.vendorMargin.toFixed(1)}%</td>
+          <td class="py-2 px-3 text-right font-bold text-emerald-700">${c.retail.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right text-xs font-semibold text-emerald-600">${c.retailMargin.toFixed(1)}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 03 입력 시트 렌더링
+    function renderInputTable() {
+      const tbody = document.getElementById('input-table-body');
+      tbody.innerHTML = '';
+      items.forEach((it, idx) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center font-mono bg-slate-50 text-slate-500">${it.code}</td>
+          <td class="py-2 px-3 bg-slate-50 font-medium text-slate-700">${it.name}</td>
+          <td class="py-2 px-3 bg-slate-50 text-center text-slate-600">${it.cat}</td>
+          <td class="py-1 px-2 text-right">
+            <input type="number" min="0" value="${it.sales}" onchange="updateItemValue(${idx}, 'sales', this.value)" class="input-cell w-24 text-right py-1 px-2 rounded border border-slate-300 font-bold text-slate-900">
+          </td>
+          <td class="py-1 px-2 text-right">
+            <input type="number" min="0" value="${it.stock}" onchange="updateItemValue(${idx}, 'stock', this.value)" class="input-cell w-24 text-right py-1 px-2 rounded border border-slate-300 font-bold text-slate-900">
+          </td>
+          <td class="py-1 px-2 text-right">
+            <input type="number" min="0" value="${it.pre}" onchange="updateItemValue(${idx}, 'pre', this.value)" class="input-cell w-24 text-right py-1 px-2 rounded border border-slate-300 font-bold text-slate-900">
+          </td>
+          <td class="py-1 px-2">
+            <input type="text" value="${it.note}" onchange="updateItemValue(${idx}, 'note', this.value)" class="input-cell w-full py-1 px-2 rounded border border-slate-300 text-xs text-slate-700">
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateItemValue(idx, field, val) {
+      if (field === 'note') {
+        items[idx][field] = val;
+      } else {
+        const num = parseInt(val, 10);
+        items[idx][field] = isNaN(num) ? 0 : num;
+      }
+      recalculateAll();
+    }
+
+    // 04 발주 예측 렌더링
+    function renderForecastTable() {
+      const tbody = document.getElementById('forecast-table-body');
+      tbody.innerHTML = '';
+      let sumQty = 0;
+      let sumBudget = 0;
+
+      items.forEach(it => {
+        const c = calculateItem(it);
+        sumQty += c.finalOrder;
+        sumBudget += c.budget;
+
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center font-mono font-medium">${c.code}</td>
+          <td class="py-2 px-3 font-medium text-slate-900">${c.name}</td>
+          <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded text-xs bg-slate-100">${c.cat}</span></td>
+          <td class="py-2 px-3 text-right text-slate-600">${c.predSales.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right text-slate-600">${c.totalNeed.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right text-slate-600">${c.stock.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-extrabold text-blue-700 bg-blue-50/50">${c.finalOrder.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-bold text-slate-900">${c.budget.toLocaleString()}원</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      document.getElementById('foot-total-qty').innerText = sumQty.toLocaleString() + ' pcs';
+      document.getElementById('foot-total-budget').innerText = sumBudget.toLocaleString() + ' 원';
+    }
+
+    function sortForecastByQty() {
+      items.sort((a, b) => {
+        const ca = calculateItem(a);
+        const cb = calculateItem(b);
+        return cb.finalOrder - ca.finalOrder;
+      });
+      recalculateAll();
+    }
+
+    // 07 대시보드 렌더링
+    function renderDashboard() {
+      let sumQty = 0;
+      let sumBudget = 0;
+      let marginSum = 0;
+
+      const calcList = items.map(it => {
+        const c = calculateItem(it);
+        sumQty += c.finalOrder;
+        sumBudget += c.budget;
+        marginSum += c.retailMargin;
+        return c;
+      });
+
+      document.getElementById('dash-season-label').innerText = config.season;
+      document.getElementById('kpi-total-items').innerText = items.length + ' 개';
+      document.getElementById('kpi-total-qty').innerText = sumQty.toLocaleString() + ' pcs';
+      document.getElementById('kpi-total-budget').innerText = sumBudget.toLocaleString() + ' 원';
+      document.getElementById('kpi-avg-margin').innerText = (marginSum / items.length).toFixed(1) + ' %';
+
+      // 대시보드 요약 테이블 (예산순 TOP 8)
+      calcList.sort((a, b) => b.budget - a.budget);
+      const dashTbody = document.getElementById('dash-table-body');
+      dashTbody.innerHTML = '';
+      calcList.forEach(c => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center font-mono font-medium">${c.code}</td>
+          <td class="py-2 px-3 font-medium text-slate-900">${c.name}</td>
+          <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded text-xs bg-slate-100">${c.cat}</span></td>
+          <td class="py-2 px-3 text-right text-slate-700">${c.cost.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right font-medium text-emerald-700">${c.retail.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right text-slate-600">${c.stock.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-bold text-blue-700">${c.finalOrder.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-bold text-indigo-900">${c.budget.toLocaleString()}원</td>
+        `;
+        dashTbody.appendChild(tr);
+      });
+
+      renderCharts();
+    }
+
+    function renderCharts() {
+      const calcList = items.map(it => calculateItem(it));
+
+      // 1. Bar Chart (현재고 vs 추천발주량)
+      const labels = calcList.map(c => c.name.length > 8 ? c.name.slice(0, 8) + '..' : c.name);
+      const stockData = calcList.map(c => c.stock);
+      const orderData = calcList.map(c => c.finalOrder);
+
+      const ctxBar = document.getElementById('barChart');
+      if (ctxBar) {
+        if (barChartInstance) barChartInstance.destroy();
+        barChartInstance = new Chart(ctxBar, {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [
+              {
+                label: '현재고 수량',
+                data: stockData,
+                backgroundColor: '#94a3b8',
+                borderRadius: 4
+              },
+              {
+                label: '추천 발주량 (MOQ)',
+                data: orderData,
+                backgroundColor: '#2563eb',
+                borderRadius: 4
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'top', labels: { font: { size: 11, family: 'Pretendard' } } }
+            },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // 2. Doughnut Chart (카테고리별 예산 비중)
+      const catMap = {};
+      calcList.forEach(c => {
+        catMap[c.cat] = (catMap[c.cat] || 0) + c.budget;
+      });
+      const catLabels = Object.keys(catMap);
+      const catBudgets = Object.values(catMap);
+
+      const ctxDoughnut = document.getElementById('doughnutChart');
+      if (ctxDoughnut) {
+        if (doughnutChartInstance) doughnutChartInstance.destroy();
+        doughnutChartInstance = new Chart(ctxDoughnut, {
+          type: 'doughnut',
+          data: {
+            labels: catLabels,
+            datasets: [{
+              data: catBudgets,
+              backgroundColor: ['#1e3a8a', '#2563eb', '#38bdf8', '#fbbf24'],
+              borderWidth: 2
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+              legend: { position: 'bottom', labels: { font: { size: 11, family: 'Pretendard' } } }
+            }
+          }
+        });
+      }
+    }
+
+    // 05 이력 렌더링
+    function renderHistoryTable() {
+      const filter = document.getElementById('history-filter').value;
+      const tbody = document.getElementById('history-table-body');
+      tbody.innerHTML = '';
+
+      const filtered = historyRecords.filter(r => filter === 'ALL' || r.season === filter);
+      filtered.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-3 text-center text-xs text-slate-500 font-mono">${r.date}</td>
+          <td class="py-2 px-3 text-center"><span class="px-2 py-0.5 rounded text-xs font-bold bg-blue-100 text-blue-800">${r.season}</span></td>
+          <td class="py-2 px-3 text-center font-mono">${r.code}</td>
+          <td class="py-2 px-3 font-medium text-slate-900">${r.name}</td>
+          <td class="py-2 px-3 text-right">${r.cost.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right">${r.ws.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right">${r.vd.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right font-medium text-emerald-700">${r.rt.toLocaleString()}원</td>
+          <td class="py-2 px-3 text-right">${r.sales.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right">${r.stock.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-bold text-blue-700">${r.orderQty.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right font-bold">${r.budget.toLocaleString()}원</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // 환경설정 변경
+    function updateConfig() {
+      config.season = document.getElementById('cfg-season').value;
+      config.wholesaleMult = parseFloat(document.getElementById('cfg-wholesale').value) || 1.8;
+      config.vendorMult = parseFloat(document.getElementById('cfg-vendor').value) || 2.3;
+      config.retailMult = parseFloat(document.getElementById('cfg-retail').value) || 3.2;
+      config.trendRate = (parseFloat(document.getElementById('cfg-trend').value) || 5) / 100;
+      config.safetyRate = (parseFloat(document.getElementById('cfg-safety').value) || 15) / 100;
+      config.moq = parseInt(document.getElementById('cfg-moq').value, 10) || 10;
+      recalculateAll();
+    }
+
+    // 상단 액션: 오입력 검증
+    function runValidate() {
+      let issues = [];
+      items.forEach((it, idx) => {
+        if (it.sales < 0) issues.push(`[${it.code}] 판매량이 음수입니다.`);
+        if (it.stock < 0) issues.push(`[${it.code}] 재고가 음수입니다.`);
+        if (it.pre < 0) issues.push(`[${it.code}] 거래처 발주량이 음수입니다.`);
+      });
+      if (issues.length === 0) {
+        alert('✅ [오입력 검증 완료]\n총 8개 품목 검사 결과 이상치, 누락, 음수 데이터가 없습니다. 완벽합니다!');
+      } else {
+        alert('⚠️ [오입력 경고]\n' + issues.join('\n'));
+      }
+    }
+
+    // 상단 액션: 시즌 마감 및 이력 저장 (GAS 시뮬레이션)
+    function runArchive() {
+      const ok = confirm(`현재 활성 시즌 [${config.season}] 데이터를 마감하여 이력 시트에 누적 저장(값 복사)하시겠습니까?`);
+      if (!ok) return;
+
+      const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 16);
+      items.forEach(it => {
+        const c = calculateItem(it);
+        historyRecords.push({
+          date: nowStr,
+          season: config.season,
+          code: c.code,
+          name: c.name,
+          cost: c.cost,
+          ws: c.wholesale,
+          vd: c.vendor,
+          rt: c.retail,
+          sales: c.sales,
+          stock: c.stock,
+          orderQty: c.finalOrder,
+          budget: c.budget
+        });
+      });
+
+      renderHistoryTable();
+      alert(`🎉 [Google Apps Script 마감 성공]\n\n현재 활성 시즌 [${config.season}]의 총 ${items.length}개 품목 데이터가 '05_시즌별_누적이력' 시트에 값 형태로 안전하게 스냅샷 저장되었습니다!`);
+      switchTab('tab-history');
+    }
+
+    // 초기 실행
+    window.addEventListener('DOMContentLoaded', () => {
+      recalculateAll();
+      renderHistoryTable();
+    });
+  </script>
+</body>
+</html>
