@@ -35,6 +35,8 @@ function onOpen() {
     .addSeparator()
     .addItem('▶ [3] 10인 협업 셀 보호 및 권한 일괄 세팅', 'applySheetProtection')
     .addItem('▶ [4] 발주 수량 결과 시트 서식/정렬 최적화', 'formatForecastView')
+    .addItem('▶ [5] 07_대시보드 차트 자동 생성 및 갱신', 'createDashboardCharts')
+    .addSeparator()
     .addItem('ℹ️ 시스템 사용법 및 도움말', 'showHelpModal')
     .addToUi();
 }
@@ -311,3 +313,66 @@ function showHelpModal() {
     "문의사항은 인수인계 매뉴얼(04_user_manual_and_maintenance.md)을 참조하세요.";
   ui.alert('시스템 사용 안내', helpMsg, ui.ButtonSet.OK);
 }
+
+/**
+ * [기능 5] 07_대시보드 시트에 고해상도 구글 네이티브 차트 2종 자동 생성/갱신
+ */
+function createDashboardCharts() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ui = SpreadsheetApp.getUi();
+  
+  const dashSheet = ss.getSheetByName(SHEETS.DASHBOARD);
+  const forecastSheet = ss.getSheetByName(SHEETS.FORECAST);
+  
+  if (!dashSheet || !forecastSheet) {
+    ui.alert('오류', '07_대시보드 또는 04_발주수량예측 시트를 찾을 수 없습니다.', ui.ButtonSet.OK);
+    return;
+  }
+  
+  const lastRow = forecastSheet.getLastRow();
+  if (lastRow < 4) {
+    ui.alert('알림', '차트를 그릴 데이터가 부족합니다.', ui.ButtonSet.OK);
+    return;
+  }
+  
+  // 기존 대시보드 차트 전체 제거 (초기화)
+  const existingCharts = dashSheet.getCharts();
+  existingCharts.forEach(c => dashSheet.removeChart(c));
+  
+  // 차트 1: 품목별 현재고 vs 추천 발주량 비교 (묶은 세로 막대 차트)
+  // X축: 품목명 (B3:B행), 계열1: 현재고 (F3:F행), 계열2: 최종추천발주량 (G3:G행)
+  const barChart = dashSheet.newChart()
+    .asColumnChart()
+    .addRange(forecastSheet.getRange(`B3:B${lastRow-1}`))
+    .addRange(forecastSheet.getRange(`F3:G${lastRow-1}`))
+    .setPosition(8, 7, 10, 10) // G8 셀 위치에 삽입
+    .setOption('title', '품목별 현재고 vs 추천 발주 수량 비교 (pcs)')
+    .setOption('titleTextStyle', { fontSize: 13, bold: true, color: '#1e293b' })
+    .setOption('legend', { position: 'top', textStyle: { fontSize: 11 } })
+    .setOption('colors', ['#94a3b8', '#2563eb'])
+    .setOption('width', 620)
+    .setOption('height', 360)
+    .setOption('vAxis', { title: '수량 (pcs)', gridlines: { color: '#f1f5f9' } })
+    .build();
+  dashSheet.insertChart(barChart);
+  
+  // 차트 2: 카테고리별 발주 소요 예산 비중 (파이 / 도넛 차트)
+  // 카테고리 (C3:C행), 예산 (H3:H행)
+  const pieChart = dashSheet.newChart()
+    .asPieChart()
+    .addRange(forecastSheet.getRange(`C3:C${lastRow-1}`))
+    .addRange(forecastSheet.getRange(`H3:H${lastRow-1}`))
+    .setPosition(24, 7, 10, 10) // G24 셀 위치에 삽입
+    .setOption('title', '카테고리별 발주 소요 예산 비중')
+    .setOption('titleTextStyle', { fontSize: 13, bold: true, color: '#1e293b' })
+    .setOption('pieHole', 0.4) // 도넛 형태
+    .setOption('colors', ['#1e3a8a', '#2563eb', '#38bdf8', '#fbbf24', '#10b981'])
+    .setOption('legend', { position: 'right', textStyle: { fontSize: 11 } })
+    .setOption('width', 520)
+    .setOption('height', 340)
+    .build();
+  dashSheet.insertChart(pieChart);
+  
+  ui.alert('차트 생성 완료 📊', '07_대시보드 시트에 [품목별 비교 막대 차트]와 [카테고리별 예산 도넛 차트]가 성공적으로 배치되었습니다!', ui.ButtonSet.OK);
+}
+

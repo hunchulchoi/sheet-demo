@@ -1,13 +1,12 @@
 import openpyxl
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 from openpyxl.utils import get_column_letter
+from openpyxl.chart import BarChart, PieChart, Reference
 
 def create_mvp_workbook():
     wb = openpyxl.Workbook()
-    # 기본 시트 제거 후 생성
     wb.remove(wb.active)
 
-    # 공통 스타일 정의
     font_family = "Malgun Gothic"
     title_font = Font(name=font_family, size=15, bold=True, color="1E293B")
     header_font = Font(name=font_family, size=11, bold=True, color="FFFFFF")
@@ -17,12 +16,10 @@ def create_mvp_workbook():
     kpi_val_font = Font(name=font_family, size=18, bold=True, color="1E3A8A")
     kpi_lbl_font = Font(name=font_family, size=10, bold=True, color="64748B")
 
-    # 배경색 정의 (Tailwind 계열 모던 팔레트)
-    primary_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid") # Navy
-    secondary_fill = PatternFill(start_color="2563EB", end_color="2563EB", fill_type="solid") # Blue
-    header_fill = PatternFill(start_color="3B82F6", end_color="3B82F6", fill_type="solid") # Light Blue
-    input_fill = PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid") # Soft Yellow (입력 가능 구역)
-    gray_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid") # Gray
+    primary_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+    secondary_fill = PatternFill(start_color="2563EB", end_color="2563EB", fill_type="solid")
+    input_fill = PatternFill(start_color="FEF3C7", end_color="FEF3C7", fill_type="solid")
+    gray_fill = PatternFill(start_color="F1F5F9", end_color="F1F5F9", fill_type="solid")
     kpi_bg_fill = PatternFill(start_color="EFF6FF", end_color="EFF6FF", fill_type="solid")
 
     thin_border = Border(
@@ -43,16 +40,14 @@ def create_mvp_workbook():
     align_right = Alignment(horizontal="right", vertical="center")
 
     # =========================================================================
-    # 1. 시트: 00_환경설정 (Config)
+    # 1. 00_환경설정
     # =========================================================================
     ws0 = wb.create_sheet(title="00_환경설정")
     ws0.views.sheetView[0].showGridLines = True
-
     ws0["A1"] = "⚙️ 시스템 환경설정 및 단가/발주 정책 마스터"
     ws0["A1"].font = title_font
     ws0.row_dimensions[1].height = 35
 
-    config_headers = [("설정 항목 (Parameter)", "설정값 (Value)", "단위 및 설명 (Description)")]
     configs = [
         ("현재 활성 시즌", "2025 SS", "텍스트 (모든 시트의 기준 시즌으로 연동됨)"),
         ("도매가 배율 (Wholesale)", 1.80, "제조원가 대비 배율 (기본 1.80배)"),
@@ -84,7 +79,7 @@ def create_mvp_workbook():
 
         ws0[f"B{r_idx}"].font = bold_font
         ws0[f"B{r_idx}"].alignment = align_center
-        ws0[f"B{r_idx}"].fill = input_fill # 수정 가능한 곳 표시
+        ws0[f"B{r_idx}"].fill = input_fill
         ws0[f"B{r_idx}"].border = thin_border
         if isinstance(v, float) and v < 1.0:
             ws0[f"B{r_idx}"].number_format = "0.0%"
@@ -102,7 +97,7 @@ def create_mvp_workbook():
     ws0.column_dimensions["C"].width = 45
 
     # =========================================================================
-    # 2. 시트: 01_원가기초_마스터 (Cost_Master)
+    # 2. 01_원가기초_마스터
     # =========================================================================
     ws1 = wb.create_sheet(title="01_원가기초_마스터")
     ws1.views.sheetView[0].showGridLines = True
@@ -132,15 +127,14 @@ def create_mvp_workbook():
 
     for r_idx, item in enumerate(sample_items, start=4):
         ws1.row_dimensions[r_idx].height = 22
-        ws1.cell(row=r_idx, column=1, value=item[0]).alignment = align_center # 코드
-        ws1.cell(row=r_idx, column=2, value=item[1]).alignment = align_left # 품목명
-        ws1.cell(row=r_idx, column=3, value=item[2]).alignment = align_center # 카테고리
-        ws1.cell(row=r_idx, column=4, value=item[3]).alignment = align_center # 규격
+        ws1.cell(row=r_idx, column=1, value=item[0]).alignment = align_center
+        ws1.cell(row=r_idx, column=2, value=item[1]).alignment = align_left
+        ws1.cell(row=r_idx, column=3, value=item[2]).alignment = align_center
+        ws1.cell(row=r_idx, column=4, value=item[3]).alignment = align_center
         for c in range(1, 5):
             ws1.cell(row=r_idx, column=c).font = data_font
             ws1.cell(row=r_idx, column=c).border = thin_border
 
-        # 원자재가, 임가공가, 부자재가 (수정 가능 구역: 연노랑)
         for offset, cost_val in enumerate(item[4:], start=5):
             c_cell = ws1.cell(row=r_idx, column=offset, value=cost_val)
             c_cell.font = data_font
@@ -149,7 +143,6 @@ def create_mvp_workbook():
             c_cell.number_format = "#,##0"
             c_cell.border = thin_border
 
-        # 제조원가 (자동 수식)
         cost_cell = ws1.cell(row=r_idx, column=8, value=f"=SUM(E{r_idx}:G{r_idx})")
         cost_cell.font = bold_font
         cost_cell.alignment = align_right
@@ -162,7 +155,7 @@ def create_mvp_workbook():
     ws1.column_dimensions["B"].width = 26
 
     # =========================================================================
-    # 3. 시트: 02_4단계_단가표 (Price_List)
+    # 3. 02_4단계_단가표
     # =========================================================================
     ws2 = wb.create_sheet(title="02_4단계_단가표")
     ws2.views.sheetView[0].showGridLines = True
@@ -181,36 +174,25 @@ def create_mvp_workbook():
 
     for r_idx in range(4, 4 + len(sample_items)):
         ws2.row_dimensions[r_idx].height = 22
-        # A: 시즌
         ws2.cell(row=r_idx, column=1, value="='00_환경설정'!$B$4").alignment = align_center
-        # B: 품목코드
         ws2.cell(row=r_idx, column=2, value=f"='01_원가기초_마스터'!A{r_idx}").alignment = align_center
-        # C: 품목명
         ws2.cell(row=r_idx, column=3, value=f"=VLOOKUP(B{r_idx}, '01_원가기초_마스터'!A:D, 2, FALSE)").alignment = align_left
-        # D: 카테고리
         ws2.cell(row=r_idx, column=4, value=f"=VLOOKUP(B{r_idx}, '01_원가기초_마스터'!A:D, 3, FALSE)").alignment = align_center
-        # E: 1단계 제조원가
         ws2.cell(row=r_idx, column=5, value=f"=VLOOKUP(B{r_idx}, '01_원가기초_마스터'!A:H, 8, FALSE)").alignment = align_right
         ws2.cell(row=r_idx, column=5).number_format = "#,##0"
 
-        # F: 2단계 도매가
         ws2.cell(row=r_idx, column=6, value=f"=ROUND(E{r_idx} * '00_환경설정'!$B$5, -2)").alignment = align_right
         ws2.cell(row=r_idx, column=6).number_format = "#,##0"
-        # G: 도매 마진율
         ws2.cell(row=r_idx, column=7, value=f"=(F{r_idx} - E{r_idx}) / F{r_idx}").alignment = align_right
         ws2.cell(row=r_idx, column=7).number_format = "0.0%"
 
-        # H: 3단계 유통가
         ws2.cell(row=r_idx, column=8, value=f"=ROUND(E{r_idx} * '00_환경설정'!$B$6, -2)").alignment = align_right
         ws2.cell(row=r_idx, column=8).number_format = "#,##0"
-        # I: 유통 마진율
         ws2.cell(row=r_idx, column=9, value=f"=(H{r_idx} - E{r_idx}) / H{r_idx}").alignment = align_right
         ws2.cell(row=r_idx, column=9).number_format = "0.0%"
 
-        # J: 4단계 소매가
         ws2.cell(row=r_idx, column=10, value=f"=ROUNDUP(E{r_idx} * '00_환경설정'!$B$7, -3)").alignment = align_right
         ws2.cell(row=r_idx, column=10).number_format = "#,##0"
-        # K: 소매 마진율
         ws2.cell(row=r_idx, column=11, value=f"=(J{r_idx} - E{r_idx}) / J{r_idx}").alignment = align_right
         ws2.cell(row=r_idx, column=11).number_format = "0.0%"
 
@@ -228,7 +210,7 @@ def create_mvp_workbook():
         ws2.column_dimensions[col_l].width = 16
 
     # =========================================================================
-    # 4. 시트: 03_시즌_판매재고입력 (Sales_Inventory_Input) - 10인 협업 입력 구역
+    # 4. 03_시즌_판매재고입력
     # =========================================================================
     ws3 = wb.create_sheet(title="03_시즌_판매재고입력")
     ws3.views.sheetView[0].showGridLines = True
@@ -258,7 +240,6 @@ def create_mvp_workbook():
 
     for r_idx, (sales, stock, pre, note) in enumerate(sample_inputs, start=4):
         ws3.row_dimensions[r_idx].height = 22
-        # 고정 참조 열
         ws3.cell(row=r_idx, column=1, value=f"='01_원가기초_마스터'!A{r_idx}").alignment = align_center
         ws3.cell(row=r_idx, column=2, value=f"='01_원가기초_마스터'!B{r_idx}").alignment = align_left
         ws3.cell(row=r_idx, column=3, value=f"='01_원가기초_마스터'!C{r_idx}").alignment = align_center
@@ -267,7 +248,6 @@ def create_mvp_workbook():
             ws3.cell(row=r_idx, column=c).fill = gray_fill
             ws3.cell(row=r_idx, column=c).border = thin_border
 
-        # 입력 열 (노란색 배경)
         c_sales = ws3.cell(row=r_idx, column=4, value=sales)
         c_stock = ws3.cell(row=r_idx, column=5, value=stock)
         c_pre = ws3.cell(row=r_idx, column=6, value=pre)
@@ -294,7 +274,7 @@ def create_mvp_workbook():
     ws3.column_dimensions["G"].width = 30
 
     # =========================================================================
-    # 5. 시트: 04_발주수량예측 (Order_Forecast)
+    # 5. 04_발주수량예측
     # =========================================================================
     ws4 = wb.create_sheet(title="04_발주수량예측")
     ws4.views.sheetView[0].showGridLines = True
@@ -317,25 +297,20 @@ def create_mvp_workbook():
         ws4.cell(row=r_idx, column=2, value=f"='01_원가기초_마스터'!B{r_idx}").alignment = align_left
         ws4.cell(row=r_idx, column=3, value=f"='01_원가기초_마스터'!C{r_idx}").alignment = align_center
 
-        # D: 예측 판매량 = 직전판매량 * (1 + 트렌드성장률)
         ws4.cell(row=r_idx, column=4, value=f"=ROUND('03_시즌_판매재고입력'!D{r_idx} * (1 + '00_환경설정'!$B$8), 0)").alignment = align_right
         ws4.cell(row=r_idx, column=4).number_format = "#,##0"
 
-        # E: 총 필요수량 = (예측판매량 * (1 + 안전재고율)) + 거래처선발주량
         ws4.cell(row=r_idx, column=5, value=f"=ROUND(D{r_idx} * (1 + '00_환경설정'!$B$9) + '03_시즌_판매재고입력'!F{r_idx}, 0)").alignment = align_right
         ws4.cell(row=r_idx, column=5).number_format = "#,##0"
 
-        # F: 현재고
         ws4.cell(row=r_idx, column=6, value=f"='03_시즌_판매재고입력'!E{r_idx}").alignment = align_right
         ws4.cell(row=r_idx, column=6).number_format = "#,##0"
 
-        # G: 최종 추천 발주수량 = CEILING(MAX(0, E - F), MOQ)
         ws4.cell(row=r_idx, column=7, value=f"=CEILING(MAX(0, E{r_idx} - F{r_idx}), '00_환경설정'!$B$10)").alignment = align_right
         ws4.cell(row=r_idx, column=7).number_format = "#,##0"
         ws4.cell(row=r_idx, column=7).font = bold_font
         ws4.cell(row=r_idx, column=7).fill = kpi_bg_fill
 
-        # H: 발주 소요예산 = G * 제조원가
         ws4.cell(row=r_idx, column=8, value=f"=G{r_idx} * '02_4단계_단가표'!E{r_idx}").alignment = align_right
         ws4.cell(row=r_idx, column=8).number_format = "#,##0"
         ws4.cell(row=r_idx, column=8).font = bold_font
@@ -343,7 +318,6 @@ def create_mvp_workbook():
         for c in range(1, 9):
             ws4.cell(row=r_idx, column=c).border = thin_border
 
-    # 합계 행
     sum_row = 4 + len(sample_items)
     ws4.row_dimensions[sum_row].height = 25
     ws4.cell(row=sum_row, column=1, value="합계 (Total)").alignment = align_center
@@ -372,7 +346,7 @@ def create_mvp_workbook():
         ws4.column_dimensions[col_l].width = 20
 
     # =========================================================================
-    # 6. 시트: 05_시즌별_누적이력 (Season_History)
+    # 6. 05_시즌별_누적이력
     # =========================================================================
     ws5 = wb.create_sheet(title="05_시즌별_누적이력")
     ws5.views.sheetView[0].showGridLines = True
@@ -389,7 +363,6 @@ def create_mvp_workbook():
         cell.alignment = align_center
         cell.border = thin_border
 
-    # 과거 시즌(2024 FW) 샘플 스냅샷 데이터 3건 예시 기재
     past_records = [
         ("2024-08-30 18:00:00", "2024 FW", "JK-24FW-001", "헤비 울 블레이저", "아우터", 52000, 93600, 119600, 169000, 420, 30, 150, 480, 24960000),
         ("2024-08-30 18:00:00", "2024 FW", "CT-24FW-002", "캐시미어 더블 코트", "아우터", 78000, 140400, 179400, 250000, 280, 15, 100, 320, 24960000),
@@ -405,9 +378,6 @@ def create_mvp_workbook():
                 cell.alignment = align_center
             elif c_idx == 4:
                 cell.alignment = align_left
-            elif c_idx in [6, 7, 8, 9, 14]:
-                cell.alignment = align_right
-                cell.number_format = "#,##0"
             else:
                 cell.alignment = align_right
                 cell.number_format = "#,##0"
@@ -418,7 +388,7 @@ def create_mvp_workbook():
     ws5.column_dimensions["D"].width = 24
 
     # =========================================================================
-    # 7. 시트: 06_이력조회 (History_Lookup)
+    # 7. 06_이력조회
     # =========================================================================
     ws6 = wb.create_sheet(title="06_이력조회")
     ws6.views.sheetView[0].showGridLines = True
@@ -438,7 +408,7 @@ def create_mvp_workbook():
     ws6["A5"].font = data_font
 
     # =========================================================================
-    # 8. 시트: 07_대시보드 (Dashboard)
+    # 8. 07_대시보드 (Dashboard) + 실제 차트 2종 탑재!
     # =========================================================================
     ws7 = wb.create_sheet(title="07_대시보드")
     ws7.views.sheetView[0].showGridLines = True
@@ -449,7 +419,6 @@ def create_mvp_workbook():
     ws7["A2"] = "기준 시즌: ='00_환경설정'!$B$4"
     ws7["A2"].font = bold_font
 
-    # KPI 블록 4개
     kpis = [
         ("B4", "C5", "총 관리 품목 수", "=COUNTA('01_원가기초_마스터'!A4:A11)", "#,##0개"),
         ("E4", "F5", "총 추천 발주 수량", "=SUM('04_발주수량예측'!G4:G11)", "#,##0개"),
@@ -458,7 +427,6 @@ def create_mvp_workbook():
     ]
 
     for start_pos, end_pos, label, formula, num_fmt in kpis:
-        # 타이틀 셀
         s_col = start_pos[0]
         s_row = int(start_pos[1:])
         ws7[start_pos] = label
@@ -472,13 +440,99 @@ def create_mvp_workbook():
         ws7[val_pos].number_format = num_fmt
         ws7[val_pos].fill = kpi_bg_fill
 
-    ws7.column_dimensions["A"].width = 14
-    for c in ["B", "C", "E", "F", "H", "I", "K", "L"]:
-        ws7.column_dimensions[c].width = 16
+    # 대시보드 요약 테이블 (차트 참조용으로도 활용)
+    ws7["B7"] = "📊 품목별 현재고 vs 추천 발주 수량 요약 데이터"
+    ws7["B7"].font = bold_font
+    
+    dash_table_headers = ["품목명", "현재고 수량", "추천 발주량", "소요 예산(원)"]
+    for idx, h_text in enumerate(dash_table_headers, start=2):
+        cell = ws7.cell(row=8, column=idx, value=h_text)
+        cell.font = header_font
+        cell.fill = primary_fill
+        cell.alignment = align_center
+        cell.border = thin_border
 
-    # 파일 저장
+    for i in range(len(sample_items)):
+        r = 9 + i
+        r_src = 4 + i
+        ws7.cell(row=r, column=2, value=f"='04_발주수량예측'!B{r_src}").font = data_font # 품목명
+        ws7.cell(row=r, column=3, value=f"='04_발주수량예측'!F{r_src}").font = data_font # 현재고
+        ws7.cell(row=r, column=4, value=f"='04_발주수량예측'!G{r_src}").font = bold_font # 발주량
+        ws7.cell(row=r, column=5, value=f"='04_발주수량예측'!H{r_src}").font = data_font # 예산
+
+        ws7.cell(row=r, column=2).border = thin_border
+        ws7.cell(row=r, column=3).border = thin_border
+        ws7.cell(row=r, column=4).border = thin_border
+        ws7.cell(row=r, column=5).border = thin_border
+
+        ws7.cell(row=r, column=3).number_format = "#,##0"
+        ws7.cell(row=r, column=4).number_format = "#,##0"
+        ws7.cell(row=r, column=5).number_format = "#,##0"
+
+    # 차트 1: 묶은 세로 막대 차트 (현재고 vs 추천 발주량)
+    bar_chart = BarChart()
+    bar_chart.type = "col"
+    bar_chart.style = 10
+    bar_chart.title = "품목별 현재고 vs 추천 발주 수량 비교 (pcs)"
+    bar_chart.y_axis.title = "수량 (pcs)"
+    bar_chart.x_axis.title = "품목"
+    bar_chart.width = 16
+    bar_chart.height = 10
+
+    data_ref = Reference(ws7, min_col=3, min_row=8, max_col=4, max_row=8 + len(sample_items))
+    cats_ref = Reference(ws7, min_col=2, min_row=9, max_row=8 + len(sample_items))
+    bar_chart.add_data(data_ref, titles_from_data=True)
+    bar_chart.set_categories(cats_ref)
+    ws7.add_chart(bar_chart, "G8")
+
+    # 차트 2: 카테고리별 예산 비중 원형 차트 (카테고리 요약 데이터 구성)
+    ws7["B18"] = "카테고리"
+    ws7["C18"] = "발주 예산(원)"
+    for c_idx, h in enumerate(["카테고리", "발주 예산(원)"], start=2):
+        cell = ws7.cell(row=18, column=c_idx, value=h)
+        cell.font = header_font
+        cell.fill = secondary_fill
+        cell.alignment = align_center
+        cell.border = thin_border
+
+    cat_summaries = [
+        ("아우터", "=SUMIF('04_발주수량예측'!$C$4:$C$11, \"아우터\", '04_발주수량예측'!$H$4:$H$11)"),
+        ("상의", "=SUMIF('04_발주수량예측'!$C$4:$C$11, \"상의\", '04_발주수량예측'!$H$4:$H$11)"),
+        ("하의", "=SUMIF('04_발주수량예측'!$C$4:$C$11, \"하의\", '04_발주수량예측'!$H$4:$H$11)"),
+        ("잡화", "=SUMIF('04_발주수량예측'!$C$4:$C$11, \"잡화\", '04_발주수량예측'!$H$4:$H$11)")
+    ]
+    for idx, (cat_name, cat_form) in enumerate(cat_summaries, start=19):
+        ws7.cell(row=idx, column=2, value=cat_name).font = data_font
+        ws7.cell(row=idx, column=2).alignment = align_center
+        ws7.cell(row=idx, column=2).border = thin_border
+
+        ws7.cell(row=idx, column=3, value=cat_form).font = bold_font
+        ws7.cell(row=idx, column=3).alignment = align_right
+        ws7.cell(row=idx, column=3).number_format = "#,##0"
+        ws7.cell(row=idx, column=3).border = thin_border
+
+    pie_chart = PieChart()
+    pie_chart.title = "카테고리별 발주 소요 예산 비중"
+    pie_chart.width = 14
+    pie_chart.height = 9
+
+    pie_data = Reference(ws7, min_col=3, min_row=18, max_row=22)
+    pie_labels = Reference(ws7, min_col=2, min_row=19, max_row=22)
+    pie_chart.add_data(pie_data, titles_from_data=True)
+    pie_chart.set_categories(pie_labels)
+    ws7.add_chart(pie_chart, "G22")
+
+    ws7.column_dimensions["A"].width = 10
+    ws7.column_dimensions["B"].width = 24
+    ws7.column_dimensions["C"].width = 16
+    ws7.column_dimensions["D"].width = 16
+    ws7.column_dimensions["E"].width = 18
+    ws7.column_dimensions["F"].width = 4
+    for c in ["G", "H", "I", "J", "K", "L", "M", "N", "O"]:
+        ws7.column_dimensions[c].width = 12
+
     wb.save("Sheet_Demo_MVP_v1.0.xlsx")
-    print("Sheet_Demo_MVP_v1.0.xlsx created successfully!")
+    print("Sheet_Demo_MVP_v1.0.xlsx updated with real Charts in 07_대시보드!")
 
 if __name__ == "__main__":
     create_mvp_workbook()
