@@ -1,20 +1,38 @@
+name: sheet-demo
+
+# devfor.link 배포용 (Portainer Git 스택) — sheet-demo.devfor.link
+# Sablier가 idle stop/start를 관리하므로 restart: unless-stopped 금지.
+
 services:
   web:
     build:
       context: .
       dockerfile: Dockerfile
+    init: true
+    restart: "no"
+    stop_grace_period: 10s
     container_name: sheet-demo-web
-    restart: unless-stopped
     networks:
       - traefik
     labels:
+      - "sablier.enable=true"
+      - "sablier.group=sheet-demo"
       - "traefik.enable=true"
       - "traefik.docker.network=traefik_default"
+      - "traefik.docker.allownonrunning=true"
       - "traefik.http.routers.sheet-demo.rule=Host(`sheet-demo.devfor.link`)"
       - "traefik.http.routers.sheet-demo.entrypoints=web,websecure"
       - "traefik.http.routers.sheet-demo.tls=true"
+      - "traefik.http.routers.sheet-demo.tls.certresolver=letsencrypt"
       - "traefik.http.routers.sheet-demo.service=sheet-demo"
+      - "traefik.http.routers.sheet-demo.middlewares=crowdsec-bouncer@file,global-ratelimit@file,sablier-sheet-demo@file"
       - "traefik.http.services.sheet-demo.loadbalancer.server.port=80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost/ || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 10s
 
 networks:
   traefik:
