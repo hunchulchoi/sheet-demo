@@ -28,7 +28,7 @@ services:
       - "traefik.http.routers.sheet-demo.middlewares=crowdsec-bouncer@file,global-ratelimit@file,sablier-sheet-demo@file"
       - "traefik.http.services.sheet-demo.loadbalancer.server.port=80"
     healthcheck:
-      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost/ || exit 1"]
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 6
