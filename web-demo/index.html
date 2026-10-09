@@ -19,6 +19,39 @@
       body { background: white !important; }
       .print-full { width: 100% !important; margin: 0 !important; padding: 0 !important; }
     }
+
+    /* 온보딩 가이드(투어) 스타일 */
+    #tour-overlay {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(15, 23, 42, 0.6);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    #tour-overlay.active { opacity: 1; pointer-events: auto; }
+    #tour-highlight {
+      position: fixed; z-index: 61;
+      border: 3px solid #f59e0b; border-radius: 10px;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25), 0 0 30px rgba(245, 158, 11, 0.4);
+      transition: all 0.3s ease;
+      pointer-events: none;
+      animation: tour-pulse 1.6s infinite;
+    }
+    @keyframes tour-pulse {
+      0%, 100% { box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.25), 0 0 30px rgba(245, 158, 11, 0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0.12), 0 0 44px rgba(245, 158, 11, 0.55); }
+    }
+    #tour-tooltip {
+      position: fixed; z-index: 62;
+      width: 22rem; max-width: calc(100vw - 2rem);
+      transition: all 0.3s ease;
+    }
+    #tour-tooltip .tour-card {
+      background: white; border-radius: 14px;
+      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.35);
+      border: 1px solid #e2e8f0;
+    }
+    #tour-dots span { width: 8px; height: 8px; border-radius: 9999px; background: #cbd5e1; display: inline-block; transition: background 0.2s; }
+    #tour-dots span.on { background: #2563eb; }
   </style>
 </head>
 <body class="bg-slate-50 text-slate-900 antialiased min-h-screen flex flex-col">
@@ -41,7 +74,10 @@
         </div>
         
         <!-- Google Apps Script 커스텀 메뉴 버튼들 -->
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2" id="header-actions">
+          <button onclick="startTour(true)" class="inline-flex items-center px-3 py-1.5 border border-amber-400 text-xs font-semibold rounded-md text-amber-700 bg-amber-50 hover:bg-amber-100 shadow-sm transition">
+            <i class="fa-solid fa-circle-question mr-1.5"></i> 온보딩 가이드
+          </button>
           <a href="/Sheet_Demo_MVP_v1.0.xlsx" download class="inline-flex items-center px-3 py-1.5 border border-emerald-600 text-xs font-semibold rounded-md text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition">
             <i class="fa-solid fa-file-excel mr-1.5"></i> 엑셀 마스터 다운로드
           </a>
@@ -58,7 +94,7 @@
       </div>
       
       <!-- 시트 탭 네비게이션 -->
-      <div class="flex space-x-1 border-t border-slate-200 overflow-x-auto py-1">
+      <div class="flex space-x-1 border-t border-slate-200 overflow-x-auto py-1" id="tab-nav">
         <button onclick="switchTab('tab-dashboard')" id="btn-tab-dashboard" class="tab-btn px-4 py-2 text-xs font-semibold rounded-md text-blue-700 bg-blue-50">
           <i class="fa-solid fa-chart-pie mr-1.5"></i> 07_대시보드
         </button>
@@ -106,7 +142,7 @@
       </div>
 
       <!-- KPI 카드 4종 -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" id="kpi-cards">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
           <div class="flex justify-between items-start">
             <span class="text-xs font-semibold text-slate-500">총 관리 품목 수</span>
@@ -226,7 +262,7 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto" id="pricing-sheet">
         <table class="w-full text-left sheet-grid">
           <thead>
             <tr>
@@ -267,7 +303,7 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto" id="input-sheet">
         <table class="w-full text-left sheet-grid">
           <thead>
             <tr>
@@ -299,7 +335,7 @@
         </button>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto" id="forecast-sheet">
         <table class="w-full text-left sheet-grid">
           <thead>
             <tr>
@@ -344,7 +380,7 @@
         </div>
       </div>
 
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto" id="history-sheet">
         <table class="w-full text-left sheet-grid">
           <thead>
             <tr>
@@ -376,7 +412,7 @@
         <p class="text-xs text-slate-500">비개발자 담당자가 단가 배율이나 안전재고율을 직접 수정할 수 있는 노코드(No-Code) 설정창입니다.</p>
       </div>
 
-      <div class="max-w-2xl bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+      <div class="max-w-2xl bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4" id="config-form">
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">현재 활성 시즌명</label>
@@ -421,6 +457,32 @@
   <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
     Google Sheets & Apps Script Architecture Prototype | Sheet-Demo MVP
   </footer>
+
+  <!-- 온보딩 가이드(투어) 오버레이 -->
+  <div id="tour-overlay" class="no-print" onclick="endTour()"></div>
+  <div id="tour-highlight" class="no-print" style="display:none;"></div>
+  <div id="tour-tooltip" class="no-print" style="display:none;">
+    <div class="tour-card p-5">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-[11px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-full">
+          <i class="fa-solid fa-route mr-1"></i> <span id="tour-step-no">1/9</span>
+        </span>
+        <button onclick="endTour()" class="text-slate-400 hover:text-slate-600 text-sm" title="가이드 닫기">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <h3 id="tour-title" class="text-base font-extrabold text-slate-900 mb-1.5"></h3>
+      <p id="tour-desc" class="text-[13px] leading-relaxed text-slate-600 mb-4"></p>
+      <div class="flex items-center justify-between">
+        <div id="tour-dots" class="flex items-center gap-1.5"></div>
+        <div class="flex items-center gap-2">
+          <button id="tour-prev" onclick="prevTourStep()" class="px-3 py-1.5 text-xs font-semibold text-slate-600 border border-slate-300 rounded-md hover:bg-slate-50">이전</button>
+          <button id="tour-next" onclick="nextTourStep()" class="px-3.5 py-1.5 text-xs font-bold text-white bg-blue-700 rounded-md hover:bg-blue-800 shadow-sm">다음</button>
+        </div>
+      </div>
+      <button onclick="endTour()" class="mt-3 w-full text-center text-[11px] text-slate-400 hover:text-slate-500">건너뛰기 (ESC)</button>
+    </div>
+  </div>
 
   <!-- 자바스크립트 엔진 -->
   <script>
@@ -817,10 +879,159 @@
       switchTab('tab-history');
     }
 
+    // ===== 온보딩 가이드(인터랙티브 투어) =====
+    const tourSteps = [
+      {
+        tab: 'tab-dashboard', target: null,
+        title: '시즌 단가표·발주 자동화 시스템에 오신 것을 환영합니다',
+        desc: '구글 시트 8개 탭 구조를 그대로 재현한 인터랙티브 MVP 데모입니다. 1분 안에 전체 사용 흐름을 안내해 드립니다.'
+      },
+      {
+        tab: 'tab-dashboard', target: '#tab-nav',
+        title: '시트 탭 네비게이션',
+        desc: '실제 구글 시트의 하단 탭과 동일한 구조입니다. 대시보드 → 단가표 → 판매재고 입력 → 발주예측 → 누적이력 → 환경설정 순으로 업무가 흐릅니다.'
+      },
+      {
+        tab: 'tab-dashboard', target: '#kpi-cards',
+        title: '07_대시보드: 시즌 핵심 지표',
+        desc: '총 품목 수, 추천 발주 수량, 소요 예산, 평균 마진율이 실시간으로 집계됩니다. 아래 차트와 TOP 8 테이블도 입력값 변경 즉시 갱신됩니다.'
+      },
+      {
+        tab: 'tab-pricing', target: '#pricing-sheet',
+        title: '02_4단계_단가표',
+        desc: '제조원가(원자재+임가공+부자재)에 환경설정의 배율을 곱해 도매가·유통가·소매가(MSRP)와 각 마진율이 자동 계산됩니다.'
+      },
+      {
+        tab: 'tab-input', target: '#input-sheet',
+        title: '03_시즌_판매재고입력 (10인 협업 핵심)',
+        desc: '노란색 셀만 직접 수정할 수 있습니다. 직전 판매량·현재고·거래처 선발주 수량을 바꿔보면 전체 시트가 실시간 재계산됩니다. 지금 한 번 클릭해 보세요.'
+      },
+      {
+        tab: 'tab-forecast', target: '#forecast-sheet',
+        title: '04_발주수량예측',
+        desc: '예측판매량 × (1+안전재고율) + 선발주 − 현재고를 구한 뒤 MOQ 단위로 올림한 최종 발주량과 소요 예산을 보여줍니다.'
+      },
+      {
+        tab: 'tab-config', target: '#config-form',
+        title: '00_환경설정 (노코드)',
+        desc: '개발자 없이 담당자가 시즌명, 단가 배율, 신장율, 안전재고율, MOQ를 직접 바꿀 수 있습니다. 변경 즉시 전 시트에 반영됩니다.'
+      },
+      {
+        tab: 'tab-history', target: '#history-sheet',
+        title: '05_시즌별_누적이력',
+        desc: '시즌 마감 시 단가표와 발주량이 수식이 아닌 값 형태로 스냅샷 저장됩니다. 시즌 간 실적 비교의 기반이 됩니다.'
+      },
+      {
+        tab: 'tab-dashboard', target: '#header-actions',
+        title: '자동화 메뉴 & 완료',
+        desc: '상단의 [오입력 검증]은 음수·공란 데이터를 검출하고, [시즌 마감]은 이력 저장을 실행합니다. 가이드는 언제든 이 버튼(온보딩 가이드)으로 다시 열 수 있습니다. 자유롭게 테스트해 보세요!'
+      }
+    ];
+
+    let tourIdx = -1;
+    const TOUR_KEY = 'sheetDemoOnboarded_v1';
+
+    function startTour(manual) {
+      tourIdx = 0;
+      document.getElementById('tour-overlay').classList.add('active');
+      document.getElementById('tour-highlight').style.display = 'block';
+      document.getElementById('tour-tooltip').style.display = 'block';
+      renderTourStep();
+    }
+
+    function endTour() {
+      tourIdx = -1;
+      document.getElementById('tour-overlay').classList.remove('active');
+      document.getElementById('tour-highlight').style.display = 'none';
+      document.getElementById('tour-tooltip').style.display = 'none';
+      try { localStorage.setItem(TOUR_KEY, '1'); } catch (e) {}
+    }
+
+    function nextTourStep() {
+      if (tourIdx >= tourSteps.length - 1) { endTour(); return; }
+      tourIdx++;
+      renderTourStep();
+    }
+
+    function prevTourStep() {
+      if (tourIdx <= 0) return;
+      tourIdx--;
+      renderTourStep();
+    }
+
+    function renderTourStep() {
+      const step = tourSteps[tourIdx];
+      if (step.tab) switchTab(step.tab);
+
+      document.getElementById('tour-step-no').innerText = (tourIdx + 1) + '/' + tourSteps.length;
+      document.getElementById('tour-title').innerText = step.title;
+      document.getElementById('tour-desc').innerText = step.desc;
+      document.getElementById('tour-prev').style.visibility = tourIdx === 0 ? 'hidden' : 'visible';
+      document.getElementById('tour-next').innerText = tourIdx === tourSteps.length - 1 ? '시작하기' : '다음';
+
+      const dots = document.getElementById('tour-dots');
+      dots.innerHTML = tourSteps.map((_, i) => `<span class="${i === tourIdx ? 'on' : ''}"></span>`).join('');
+
+      // 탭 전환·렌더링 완료 후 위치 계산
+      setTimeout(positionTour, 80);
+    }
+
+    function positionTour() {
+      const step = tourSteps[tourIdx];
+      if (!step) return;
+      const hl = document.getElementById('tour-highlight');
+      const tip = document.getElementById('tour-tooltip');
+      const vw = window.innerWidth, vh = window.innerHeight;
+
+      const targetEl = step.target ? document.querySelector(step.target) : null;
+      if (targetEl) {
+        targetEl.scrollIntoView({ block: 'center', behavior: 'instant' });
+        const r = targetEl.getBoundingClientRect();
+        const pad = 8;
+        hl.style.display = 'block';
+        hl.style.left = (r.left - pad) + 'px';
+        hl.style.top = (r.top - pad) + 'px';
+        hl.style.width = (r.width + pad * 2) + 'px';
+        hl.style.height = (r.height + pad * 2) + 'px';
+
+        // 툴팁 위치: 타겟 아래 → 위 → 우측 순으로 공간 탐색
+        const tipW = Math.min(352, vw - 32);
+        const tipH = tip.offsetHeight || 200;
+        let top = r.bottom + 16;
+        let left = r.left + r.width / 2 - tipW / 2;
+        if (top + tipH > vh - 12) top = r.top - tipH - 16;
+        if (top < 12) { top = Math.max(12, Math.min(vh - tipH - 12, r.top + r.height / 2 - tipH / 2)); left = r.right + 16; }
+        if (left + tipW > vw - 12) left = vw - tipW - 12;
+        if (left < 12) left = Math.max(12, vw / 2 - tipW / 2);
+        tip.style.left = left + 'px';
+        tip.style.top = top + 'px';
+      } else {
+        hl.style.display = 'none';
+        const tipW = Math.min(352, vw - 32);
+        const tipH = tip.offsetHeight || 200;
+        tip.style.left = (vw / 2 - tipW / 2) + 'px';
+        tip.style.top = (vh / 2 - tipH / 2) + 'px';
+      }
+    }
+
+    window.addEventListener('resize', () => { if (tourIdx >= 0) positionTour(); });
+    window.addEventListener('keydown', (e) => {
+      if (tourIdx < 0) return;
+      if (e.key === 'Escape') endTour();
+      if (e.key === 'ArrowRight' || e.key === 'Enter') nextTourStep();
+      if (e.key === 'ArrowLeft') prevTourStep();
+    });
+
     // 초기 실행
     window.addEventListener('DOMContentLoaded', () => {
       recalculateAll();
       renderHistoryTable();
+      // 첫 방문 시 온보딩 가이드 자동 실행
+      try {
+        if (!localStorage.getItem(TOUR_KEY)) {
+          setTimeout(() => startTour(), 400);
+        }
+      } catch (e) {}
     });
   </script>
 </body>
