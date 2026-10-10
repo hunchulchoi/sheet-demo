@@ -109,6 +109,9 @@
           <button onclick="startTour(true)" class="inline-flex items-center px-3 py-1.5 border border-amber-400 text-xs font-semibold rounded-md text-amber-700 bg-amber-50 hover:bg-amber-100 shadow-sm transition">
             <i class="fa-solid fa-circle-question mr-1.5"></i> 온보딩 가이드
           </button>
+          <a href="https://docs.google.com/spreadsheets/d/1-KBV95w5MhuM9ajhfHlpnHGQEog28NSUfRlM115Hj4I/edit?gid=912465474#gid=912465474" target="_blank" rel="noopener" class="inline-flex items-center px-3 py-1.5 border border-transparent text-xs font-semibold rounded-md text-white bg-emerald-500 hover:bg-emerald-600 shadow-sm transition">
+            <i class="fa-solid fa-arrow-up-right-from-square mr-1.5"></i> 구글 시트 가기
+          </a>
           <button onclick="exportXlsx()" class="inline-flex items-center px-3 py-1.5 border border-emerald-600 text-xs font-semibold rounded-md text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition">
             <i class="fa-solid fa-file-excel mr-1.5"></i> 현재 데이터 XLSX 내보내기
           </button>
@@ -176,6 +179,12 @@
 
   <!-- 메인 컨텐츠 영역 -->
   <main class="flex-1 max-w-[90rem] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+    <!-- 데모 안내 -->
+    <div class="no-print mb-5 flex items-center gap-2.5 rounded-lg border border-blue-200 bg-blue-50 px-4 py-2.5 text-xs text-blue-900">
+      <i class="fa-solid fa-circle-info text-blue-600"></i>
+      <span><b>시연용 데모 페이지</b>입니다. 노란색 입력 셀은 자유롭게 편집할 수 있고 변경 즉시 전체 시트에 반영됩니다 (페이지를 새로고침하면 초기값으로 돌아갑니다). 실제 운영 데이터는 우측 상단 <b>[구글 시트 가기]</b>에서 확인하세요.</span>
+    </div>
 
     <!-- TAB: 07_대시보드 -->
     <section id="tab-dashboard" class="tab-pane space-y-6">
@@ -283,7 +292,7 @@
           <h2 class="text-base font-bold text-slate-900">01_원가기초_마스터 (Cost Master / MRP 연동)</h2>
           <p class="text-xs text-slate-500">품목별 원자재가·임가공가·기타부자재가 기초 데이터. 제조원가는 자동 합산되며 02_단가표로 연동됩니다.</p>
         </div>
-        <span class="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">노란색 셀: 직접 입력 가능</span>
+        <span class="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">노란색 셀: 입력 및 수정 가능</span>
       </div>
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto sheet-wrap" id="grid-master"></div>
     </section>
@@ -308,7 +317,7 @@
       <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-wrap justify-between items-center gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900">03_시즌_판매재고입력 (<span id="input-users">10</span>인 동시 협업 시트)</h2>
-          <p class="text-xs text-slate-500">노란색 셀에 [직전 판매량], [현재고], [거래처 선발주량], [비고]를 입력하면 전체 시트가 실시간 재계산됩니다. 셀 우클릭으로 행 추가/삭제 가능.</p>
+          <p class="text-xs text-slate-500">노란색 셀에 [직전 판매량], [현재고], [거래처 선발주량], [비고]를 입력하면 전체 시트가 실시간 재계산됩니다.</p>
         </div>
         <div class="flex items-center gap-2">
           <span class="inline-flex items-center text-xs px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 font-semibold">노란색 셀: 입력 및 수정 가능</span>
