@@ -757,6 +757,11 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            animation: {
+              duration: 900,
+              easing: 'easeOutQuart',
+              delay: (ctx) => ctx.dataIndex * 60 + ctx.datasetIndex * 150
+            },
             plugins: {
               legend: { position: 'top', labels: { font: { size: 11, family: 'Pretendard' } } }
             },
@@ -792,6 +797,13 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            animation: {
+              animateRotate: true,
+              animateScale: true,
+              duration: 1000,
+              easing: 'easeOutQuart',
+              delay: (ctx) => ctx.dataIndex * 120
+            },
             plugins: {
               legend: { position: 'bottom', labels: { font: { size: 11, family: 'Pretendard' } } }
             }
