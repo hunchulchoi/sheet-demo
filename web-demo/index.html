@@ -233,6 +233,16 @@
         </div>
       </div>
 
+      <!-- 거래처 칸반 요약 -->
+      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
+          <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-briefcase text-indigo-600 mr-1.5"></i> 거래처 업무 현황 (08_거래처현황판 연동)</h3>
+          <a href="javascript:switchTab('tab-vendors')" class="text-xs text-blue-600 hover:underline font-semibold">현황판 바로가기 →</a>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" id="vendor-kanban"></div>
+        <p class="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">업무 상태를 바꾸면 자동 반영됩니다.</p>
+      </div>
+
       <!-- 차트 3종 -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm lg:col-span-1">
@@ -263,16 +273,6 @@
           <span class="text-xs text-slate-500">소요 예산 순 정렬</span>
         </div>
         <div id="grid-dash" class="sheet-wrap"></div>
-      </div>
-
-      <!-- 거래처 칸반 요약 -->
-      <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="p-4 border-b border-slate-100 flex justify-between items-center bg-slate-50/50">
-          <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-briefcase text-indigo-600 mr-1.5"></i> 거래처 업무 현황 (08_거래처현황판 연동)</h3>
-          <a href="javascript:switchTab('tab-vendors')" class="text-xs text-blue-600 hover:underline font-semibold">현황판 바로가기 →</a>
-        </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" id="vendor-kanban"></div>
-        <p class="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">업무 상태를 바꾸면 자동 반영됩니다.</p>
       </div>
     </section>
 
