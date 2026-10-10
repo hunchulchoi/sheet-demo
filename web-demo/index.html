@@ -98,7 +98,6 @@
           <div>
             <div class="flex items-center space-x-2">
               <h1 class="text-lg font-bold text-slate-900 tracking-tight">시즌 단가표 및 발주 수량 자동화 시스템</h1>
-              <span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">Google Sheets MVP</span>
             </div>
             <p class="text-xs text-slate-500">SS·FW 시즌 단가 개정 및 10인 협업 발주 예측 엔진</p>
           </div>
@@ -417,7 +416,7 @@
   </main>
 
   <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
-    Google Sheets & Apps Script Architecture Prototype | Sheet-Demo MVP
+    시즌 단가표 및 발주 수량 자동화 시스템 · 시연용 웹 데모
   </footer>
 
   <!-- 온보딩 가이드(투어) 오버레이 -->
@@ -1203,7 +1202,7 @@
     // 8. 온보딩 가이드(인터랙티브 투어)
     // ============================================================
     const tourSteps = [
-      { tab: 'tab-dashboard', target: null, title: '시즌 단가표·발주 자동화 시스템에 오신 것을 환영합니다', desc: '실제 구글 시트 11개 탭 구조를 스프레드시트 그리드로 재현한 인터랙티브 MVP 데모입니다. 1분 안에 전체 사용 흐름을 안내해 드립니다.' },
+      { tab: 'tab-dashboard', target: null, title: '시즌 단가표·발주 자동화 시스템에 오신 것을 환영합니다', desc: '구글 시트의 동작 확인을 위해 웹으로 구현한 시연용 페이지입니다. 실제 구글 시트는 우측 상단 [구글 시트 가기]에서 확인하세요 (읽기만 가능). 1분 안에 전체 사용 흐름을 안내해 드립니다.' },
       { tab: 'tab-dashboard', target: '#tab-nav', title: '시트 탭 네비게이션', desc: '원본 구글 시트와 동일한 11개 탭입니다. 대시보드 → 원가기초 → 단가표 → 판매재고 입력 → 발주예측 → 이력 → 거래처 현황 순으로 업무가 흐릅니다.' },
       { tab: 'tab-dashboard', target: '#kpi-cards', title: '07_대시보드: 시즌 핵심 지표', desc: '총 품목 수, 추천 발주 수량, 소요 예산, 평균 마진율이 실시간 집계됩니다. 차트 3종과 거래처 칸반도 입력값 변경 즉시 갱신됩니다.' },
       { tab: 'tab-master', target: '#grid-master', title: '01_원가기초_마스터', desc: '원자재가·임가공가·부자재가를 입력하면 제조원가가 자동 합산됩니다. 노란색 셀을 직접 수정해 보세요.' },
@@ -1218,7 +1217,7 @@
     ];
 
     let tourIdx = -1;
-    const TOUR_KEY = 'sheetDemoOnboarded_v2';
+    const TOUR_KEY = 'sheetDemoOnboarded_v3';
 
     function startTour(manual) {
       tourIdx = 0;
