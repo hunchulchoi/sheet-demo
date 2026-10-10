@@ -10,6 +10,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- 스프레드시트 그리드 (Jspreadsheet CE + jSuites) + SheetJS XLSX 내보내기 -->
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/jsuites@5.7.2/dist/jsuites.min.css">
@@ -270,7 +271,8 @@
           <h3 class="text-sm font-bold text-slate-800"><i class="fa-solid fa-briefcase text-indigo-600 mr-1.5"></i> 거래처 업무 현황 (08_거래처현황판 연동)</h3>
           <a href="javascript:switchTab('tab-vendors')" class="text-xs text-blue-600 hover:underline font-semibold">현황판 바로가기 →</a>
         </div>
-        <div class="p-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3" id="vendor-kanban"></div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5" id="vendor-kanban"></div>
+        <p class="px-4 py-2 border-t border-slate-100 text-[11px] text-slate-400">업무 상태를 바꾸면 자동 반영됩니다.</p>
       </div>
     </section>
 
@@ -928,27 +930,39 @@
       });
     }
 
-    // 거래처 칸반 카드
+    // 거래처 칸반 (상태별 5컬럼)
+    const STATUS_STYLE = {
+      '미착수': { header: 'bg-slate-500',  body: 'bg-slate-50/60',   color: '#64748b' },
+      '진행중': { header: 'bg-blue-600',   body: 'bg-blue-50/60',    color: '#2563eb' },
+      '대기':   { header: 'bg-amber-500',  body: 'bg-amber-50/60',   color: '#d97706' },
+      '보류':   { header: 'bg-purple-500', body: 'bg-purple-50/60',  color: '#8b5cf6' },
+      '완료':   { header: 'bg-emerald-600',body: 'bg-emerald-50/60', color: '#059669' },
+    };
     function renderVendorKanban() {
       const el = document.getElementById('vendor-kanban');
-      const colors = { '진행중': 'blue', '완료': 'emerald', '보류': 'amber', '대기': 'slate', '미착수': 'slate' };
-      el.innerHTML = vendors.map(v => {
-        const s = computeVendorStatus(v);
-        const c = colors[s.status] || 'slate';
-        const alertBadge = s.alert === '기한 초과'
-          ? '<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-bold">기한 초과</span>'
-          : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${s.alert}</span>`;
+      el.innerHTML = STATUS_LIST.map(st => {
+        const sty = STATUS_STYLE[st];
+        const inCol = vendors.filter(v => computeVendorStatus(v).status === st);
+        const cards = inCol.length === 0
+          ? '<div class="text-[11px] text-slate-400 py-3 text-center">등록 없음</div>'
+          : inCol.map(v => {
+              const s = computeVendorStatus(v);
+              return `
+                <div class="border-b border-slate-100 last:border-0 px-3 py-2.5 text-[11px]">
+                  <div class="font-bold text-slate-800 text-xs">${v.name}</div>
+                  <div class="text-slate-500 mt-0.5">담당: ${s.person || v.owner || '-'}</div>
+                  <div class="text-slate-500">다음: ${s.next || '-'}</div>
+                  ${s.due ? `<div class="text-slate-600 mt-0.5 font-medium">${s.due}</div>` : ''}
+                  ${s.alert === '기한 초과' ? '<div class="text-rose-600 font-bold mt-0.5">기한 초과</div>' : ''}
+                </div>`;
+            }).join('');
         return `
-          <div class="border border-slate-200 rounded-lg p-3 bg-slate-50/50">
-            <div class="flex justify-between items-center">
-              <span class="text-xs font-bold text-slate-800">${v.name}</span>
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-${c}-100 text-${c}-700">${s.status}</span>
+          <div class="border-r border-slate-200 last:border-0">
+            <div class="${sty.header} text-white px-3 py-2">
+              <div class="text-xs font-bold">${st}</div>
+              <div class="text-[11px] opacity-90 mt-0.5">${inCol.length}곳</div>
             </div>
-            <div class="mt-1.5 text-[11px] text-slate-500">${s.task || '등록된 업무 없음'}</div>
-            <div class="mt-1 text-[11px] text-slate-500">다음: ${s.next || '-'}</div>
-            <div class="mt-2 flex justify-between items-center text-[10px]">
-              <span class="text-slate-400">${s.due ? '기한 ' + s.due : '기한 -'}</span>${alertBadge}
-            </div>
+            <div class="${sty.body} min-h-[120px]">${cards}</div>
           </div>`;
       }).join('');
 
@@ -1044,21 +1058,35 @@
         });
       }
 
-      const statusMap = {};
-      vendors.forEach(v => { const s = computeVendorStatus(v).status; statusMap[s] = (statusMap[s] || 0) + 1; });
+      const statusCounts = STATUS_LIST.map(st => vendors.filter(v => computeVendorStatus(v).status === st).length);
+      const statusLabels = STATUS_LIST.filter((_, i) => statusCounts[i] > 0);
+      const statusData = statusCounts.filter(c => c > 0);
+      const statusColors = statusLabels.map(st => STATUS_STYLE[st].color);
+      const statusTotal = statusData.reduce((a, b) => a + b, 0);
       const ctxVendor = document.getElementById('vendorChart');
       if (ctxVendor) {
         if (vendorChartInstance) vendorChartInstance.destroy();
         vendorChartInstance = new Chart(ctxVendor, {
           type: 'doughnut',
           data: {
-            labels: Object.keys(statusMap),
-            datasets: [{ data: Object.values(statusMap), backgroundColor: ['#94a3b8', '#2563eb', '#38bdf8', '#fbbf24', '#10b981'], borderWidth: 2 }]
+            labels: statusLabels,
+            datasets: [{ data: statusData, backgroundColor: statusColors, borderWidth: 2 }]
           },
+          plugins: [ChartDataLabels],
           options: {
             responsive: true, maintainAspectRatio: false,
+            layout: { padding: { top: 10, left: 44, right: 44, bottom: 34 } },
             animation: { duration: 900, easing: 'easeOutQuart' },
-            plugins: { legend: { position: 'bottom', labels: { font: { size: 11, family: 'Pretendard' } } } }
+            plugins: {
+              legend: { display: false },
+              datalabels: {
+                anchor: 'end', align: 'end', offset: 6,
+                color: '#64748b',
+                font: { size: 11, family: 'Pretendard' },
+                textAlign: 'center',
+                formatter: (v, ctx) => [ctx.chart.data.labels[ctx.dataIndex], (v / statusTotal * 100).toFixed(1) + '%']
+              }
+            }
           }
         });
       }
